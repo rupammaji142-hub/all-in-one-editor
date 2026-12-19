@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://rupammaji142-hub.github.io/all-in-one-editor/sitemap.xml

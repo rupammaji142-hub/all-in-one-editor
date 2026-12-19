@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>STL Snap & Interlock Studio</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background: #F4F6F8; color: #111827;
+  }
+  #viewport { position: fixed; inset: 0; touch-action: none; cursor: grab; }
+  #viewport:active { cursor: grabbing; }
+  .glass {
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.10);
+  }
+  .btn-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 7px 11px; border-radius: 10px; font-size: 12.5px; font-weight: 500;
+    color: #1F2937; background: transparent; border: 1px solid transparent;
+    transition: all 0.14s ease; cursor: pointer; white-space: nowrap;
+  }
+  .btn-pill:hover { background: rgba(15, 23, 42, 0.06); }
+  .btn-pill.active { background: #1D4ED8; color: #fff; }
+  .panel-scroll::-webkit-scrollbar { width: 5px; }
+  .panel-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 99px; }
+  input[type=range] { accent-color: #1D4ED8; }
+</style>
+</head>
+<body>
+
+<div id="viewport"></div>
+
+<!-- Empty State / Upload-First Drop Overlay -->
+<div id="emptyState" class="fixed inset-0 z-20 flex items-center justify-center p-4 pointer-events-none">
+  <div class="glass rounded-3xl p-6 max-w-sm w-full text-center space-y-4 pointer-events-auto border border-slate-200/90">
+    <div class="w-12 h-12 mx-auto rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
+      <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+    </div>
+    <div>
+      <h2 class="text-base font-bold text-slate-900">Load your STL models</h2>
+      <p class="text-xs text-slate-500 mt-1">Drop or pick one or more <code>.stl</code> files. The app detects edge tabs &amp; grooves automatically so you can snap them together.</p>
+    </div>
+    <label class="block w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer shadow">
+      Choose .STL Files
+      <input id="emptyFileInput" type="file" accept=".stl" multiple class="hidden" />
+    </label>
+    <div class="pt-2 border-t border-slate-200/80 space-y-1.5">
+      <div class="text-[10.5px] font-medium text-slate-400">No file handy? Try the built-in sample:</div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="emptyDemoBase" class="py-1.5 px-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold text-slate-700">Load 2× Base</button>
+        <button id="emptyDemoPair" class="py-1.5 px-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold text-slate-700">Base + Cap</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Top Header Bar -->
+<header class="fixed top-2.5 left-2.5 right-2.5 z-30 flex items-center justify-between gap-2 pointer-events-none">
+  <div class="glass rounded-xl px-3 py-1.5 flex items-center gap-2 pointer-events-auto min-w-0">
+    <div class="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+      </svg>
+    </div>
+    <div class="min-w-0">
+      <div class="text-xs sm:text-sm font-bold text-slate-900 leading-tight truncate">STL Snap Studio</div>
+      <div id="activeLabel" class="text-[10.5px] text-slate-500 leading-tight truncate">Upload STL files to inspect &amp; connect</div>
+    </div>
+  </div>
+
+  <div class="flex items-center gap-1.5 pointer-events-auto">
+    <button id="btnModelsTop" class="glass rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">
+      <span>Models</span>
+      <span id="modelCountBadge" class="px-1.5 py-0.2 bg-blue-600 text-white rounded-md text-[10.5px]">0</span>
+    </button>
+    <label class="cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-md flex items-center gap-1 whitespace-nowrap">
+      <span>+ Add STL</span>
+      <input id="fileInput" type="file" accept=".stl" multiple class="hidden" />
+    </label>
+  </div>
+</header>
+
+<!-- Floating Toast -->
+<div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+<!-- Bottom Action Dock (viewSTL-inspired) -->
+<nav class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 glass rounded-2xl px-1.5 py-1.5 flex items-center gap-0.5 max-w-[96vw] overflow-x-auto">
+  <button id="btnFit" class="btn-pill" title="Fit camera to scene">
+    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+    <span>Fit</span>
+  </button>
+  <button data-panel="assemble" class="btn-pill active" id="tabAssemble">
+    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    <span>Join</span>
+  </button>
+  <button data-panel="view" class="btn-pill" id="tabView">
+    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+    <span>View</span>
+  </button>
+  <button data-panel="section" class="btn-pill" id="tabSection">
+    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18"/><path d="M7 5l-4 7 4 7"/><path d="M17 5l4 7-4 7"/></svg>
+    <span>Section</span>
+  </button>
+  <button data-panel="info" class="btn-pill" id="tabInfo">
+    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+    <span>Info</span>
+  </button>
+  <button data-panel="save" class="btn-pill" id="tabSave">
+    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    <span>Save</span>
+  </button>
+</nav>
+
+<!-- Sliding Tool Panel -->
+<aside id="toolPanel" class="fixed bottom-16 left-2.5 right-2.5 sm:left-auto sm:right-3 sm:w-[340px] max-h-[64vh] z-30 glass rounded-2xl flex flex-col overflow-hidden transition-all duration-200">
+  <div class="px-3.5 py-2.5 border-b border-slate-200/80 flex items-center justify-between shrink-0">
+    <span id="panelTitle" class="text-xs font-bold uppercase tracking-wider text-slate-700">Join & Assembly</span>
+    <button id="btnClosePanel" class="w-6 h-6 rounded-lg hover:bg-slate-200/70 flex items-center justify-center text-slate-500 text-sm font-bold">×</button>
+  </div>
+  <div id="panelBody" class="p-3.5 overflow-y-auto panel-scroll space-y-3 text-xs"></div>
+</aside>
+
+<!-- Subtle Viewport Hint -->
+<div id="hintBar" class="fixed bottom-[66px] left-3 hidden sm:block text-[10.5px] text-slate-500 pointer-events-none select-none bg-white/60 px-2 py-0.5 rounded-md">
+  Drag to orbit · Scroll/pinch to zoom · Right-drag to pan
+</div>
+
+<script>
+(() => {
+  // ---------- Geometry Builders (Exact match to Rev B Base + Rev A Cap) ----------
+  const GRID_COORDS = [12.5, 37.5, 62.5, 87.5];
+  const PITCH = 100.0;
+
+  function makeInterlockingSquareCCW(size = 100, centers = [25, 75], tabNeck = 10.0, tabTip = 13.4, tabDepth = 3.6, clearance = 0.25, depthExtra = 0.30) {
+    const gn = tabNeck + 2 * clearance;
+    const gt = tabTip + 2 * clearance;
+    const gd = tabDepth + depthExtra;
+    const pts = [[0, 0]];
+    for (const c of centers) {
+      pts.push([c - gn / 2, 0], [c - gt / 2, gd], [c + gt / 2, gd], [c + gn / 2, 0]);
+    }
+    pts.push([size, 0]);
+    for (const c of centers) {
+      pts.push([size, c - tabNeck / 2], [size + tabDepth, c - tabTip / 2], [size + tabDepth, c + tabTip / 2], [size, c + tabNeck / 2]);
+    }
+    pts.push([size, size]);
+    for (const c of [...centers].reverse()) {
+      pts.push([c + tabNeck / 2, size], [c + tabTip / 2, size + tabDepth], [c - tabTip / 2, size + tabDepth], [c - tabNeck / 2, size]);
+    }
+    pts.push([0, size]);
+    for (const c of [...centers].reverse()) {
+      pts.push([0, c + gn / 2], [gd, c + gt / 2], [gd, c - gt / 2], [0, c - gn / 2]);
+    }
+    return pts;
+  }
+
+  function cross2(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+  function pointInTri(p, a, b, c) {
+    const d1 = cross2(a, b, p), d2 = cross2(b, c, p), d3 = cross2(c, a, p);
+    return !((d1 < -1e-9 || d2 < -1e-9 || d3 < -1e-9) && (d1 > 1e-9 || d2 > 1e-9 || d3 > 1e-9));
+  }
+  function earClip(poly) {
+    const pts = poly.slice();
+    const tris = [];
+    let guard = 0;
+    while (pts.length > 3 && guard++ < 5000) {
+      let clipped = false;
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[(i - 1 + pts.length) % pts.length];
+        const b = pts[i];
+        const c = pts[(i + 1) % pts.length];
+        if (cross2(a, b, c) <= 1e-9) continue;
+        let inside = false;
+        for (let j = 0; j < pts.length; j++) {
+          if (j === (i - 1 + pts.length) % pts.length || j === i || j === (i + 1) % pts.length) continue;
+          if (pointInTri(pts[j], a, b, c)) { inside = true; break; }
+        }
+        if (!inside) { tris.push([a, b, c]); pts.splice(i, 1); clipped = true; break; }
+      }
+      if (!clipped) break;
+    }
+    if (pts.length === 3) tris.push([pts[0], pts[1], pts[2]]);
+    return tris;
+  }
+
+  function pushTri(arr, a, b, c) {
+    arr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  }
+
+  function extrudePolyZ(poly, z0, z1, arr) {
+    const t2 = earClip(poly);
+    for (const [a, b, c] of t2) {
+      pushTri(arr, [a[0], a[1], z1], [b[0], b[1], z1], [c[0], c[1], z1]);
+      pushTri(arr, [a[0], a[1], z0], [c[0], c[1], z0], [b[0], b[1], z0]);
+    }
+    for (let i = 0; i < poly.length; i++) {
+      const p0 = poly[i], p1 = poly[(i + 1) % poly.length];
+      pushTri(arr, [p0[0], p0[1], z0], [p1[0], p1[1], z0], [p1[0], p1[1], z1]);
+      pushTri(arr, [p0[0], p0[1], z0], [p1[0], p1[1], z1], [p0[0], p0[1], z1]);
+    }
+  }
+
+  function addPeg(arr, cx, cy, profile, segs = 20) {
+    const cos = [], sin = [];
+    for (let i = 0; i < segs; i++) {
+      const a = 2 * Math.PI * i / segs;
+      cos.push(Math.cos(a)); sin.push(Math.sin(a));
+    }
+    const [r0, z0] = profile[0];
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      pushTri(arr, [cx, cy, z0], [cx + r0 * cos[j], cy + r0 * sin[j], z0], [cx + r0 * cos[i], cy + r0 * sin[i], z0]);
+    }
+    for (let k = 0; k < profile.length - 1; k++) {
+      const [ra, za] = profile[k], [rb, zb] = profile[k + 1];
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs;
+        const a0 = [cx + ra * cos[i], cy + ra * sin[i], za];
+        const a1 = [cx + ra * cos[j], cy + ra * sin[j], za];
+        const b0 = [cx + rb * cos[i], cy + rb * sin[i], zb];
+        const b1 = [cx + rb * cos[j], cy + rb * sin[j], zb];
+        pushTri(arr, a0, a1, b1);
+        pushTri(arr, a0, b1, b0);
+      }
+    }
+    const [rt, zt] = profile[profile.length - 1];
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      pushTri(arr, [cx, cy, zt], [cx + rt * cos[i], cy + rt * sin[i], zt], [cx + rt * cos[j], cy + rt * sin[j], zt]);
+    }
+  }
+
+  function addSocketPetal(arr, cx, cy, t0, t1, outerR, innerProf, segs = 6) {
+    const cos = [], sin = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = t0 + (t1 - t0) * i / segs;
+      cos.push(Math.cos(t)); sin.push(Math.sin(t));
+    }
+    const pIn = (k, i) => [cx + innerProf[k][0] * cos[i], cy + innerProf[k][0] * sin[i], innerProf[k][1]];
+    const pOut = (k, i) => [cx + outerR * cos[i], cy + outerR * sin[i], innerProf[k][1]];
+    const nz = innerProf.length;
+    for (let k = 0; k < nz - 1; k++) {
+      for (let i = 0; i < segs; i++) {
+        pushTri(arr, pOut(k, i), pOut(k, i + 1), pOut(k + 1, i + 1));
+        pushTri(arr, pOut(k, i), pOut(k + 1, i + 1), pOut(k + 1, i));
+        pushTri(arr, pIn(k, i), pIn(k + 1, i + 1), pIn(k, i + 1));
+        pushTri(arr, pIn(k, i), pIn(k + 1, i), pIn(k + 1, i + 1));
+      }
+      pushTri(arr, pOut(k, 0), pOut(k + 1, 0), pIn(k + 1, 0));
+      pushTri(arr, pOut(k, 0), pIn(k + 1, 0), pIn(k, 0));
+      pushTri(arr, pOut(k, segs), pIn(k + 1, segs), pOut(k + 1, segs));
+      pushTri(arr, pOut(k, segs), pIn(k, segs), pIn(k + 1, segs));
+    }
+    for (let i = 0; i < segs; i++) {
+      pushTri(arr, pOut(0, i), pIn(0, i + 1), pOut(0, i + 1));
+      pushTri(arr, pOut(0, i), pIn(0, i), pIn(0, i + 1));
+      pushTri(arr, pOut(nz - 1, i), pOut(nz - 1, i + 1), pIn(nz - 1, i + 1));
+      pushTri(arr, pOut(nz - 1, i), pIn(nz - 1, i + 1), pIn(nz - 1, i));
+    }
+  }
+
+  function buildMountBaseGeometry() {
+    const arr = [];
+    const poly = makeInterlockingSquareCCW(100, [25, 75], 10.0, 13.4, 3.6, 0.25, 0.30);
+    extrudePolyZ(poly, 0, 3.0, arr);
+    const pegProf = [[3.65, 2.9], [3.65, 4.9], [3.95, 5.5], [3.95, 5.9], [3.70, 6.4], [3.10, 7.5]];
+    for (const cx of GRID_COORDS) for (const cy of GRID_COORDS) addPeg(arr, cx, cy, pegProf, 20);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    g.computeVertexNormals();
+    return g;
+  }
+
+  function buildCoverCapGeometry() {
+    const arr = [];
+    // Smooth square 99.2 x 99.2 oriented ready to snap face-up onto base (sockets pointing DOWN from z=2.0 to z=-2.5? Better: local z=0 bottom of socket? Keep face-down for print, then flip X 180 when snapping!)
+    const rect = [[0.4, 0.4], [99.6, 0.4], [99.6, 99.6], [0.4, 99.6]];
+    // Build in assembled orientation: smooth top face at z = 2.0, sockets extending downward to z = -2.4
+    extrudePolyZ(rect, 0, 2.0, arr);
+    const sockProf = [[4.25, -4.4], [3.90, -2.9], [3.65, -2.3], [3.65, -1.7], [3.95, -1.1], [3.95, 0.1]];
+    const gapRad = 22 * Math.PI / 180;
+    const spanRad = 68 * Math.PI / 180;
+    for (const cx of GRID_COORDS) {
+      for (const cy of GRID_COORDS) {
+        for (let p = 0; p < 4; p++) {
+          const t0 = p * Math.PI / 2 + gapRad / 2;
+          addSocketPetal(arr, cx, cy, t0, t0 + spanRad, 5.50, sockProf, 6);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+    g.computeVertexNormals();
+    return g;
+  }
+
+  // ---------- Binary & ASCII STL Parser ----------
+  function parseSTL(buffer) {
+    const dv = new DataView(buffer);
+    const isBinary = buffer.byteLength > 84 && (84 + dv.getUint32(80, true) * 50 === buffer.byteLength);
+    let positions;
+    if (isBinary) {
+      const count = dv.getUint32(80, true);
+      positions = new Float32Array(count * 9);
+      let off = 84;
+      for (let i = 0; i < count; i++) {
+        off += 12; // skip normal
+        for (let v = 0; v < 9; v++) {
+          positions[i * 9 + v] = dv.getFloat32(off, true);
+          off += 4;
+        }
+        off += 2;
+      }
+    } else {
+      const txt = new TextDecoder().decode(buffer);
+      const re = /vertex\s+([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)\s+([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)\s+([+-]?\d*\.?\d+(?:[eE][+-]?\d+)?)/g;
+      const verts = [];
+      let m;
+      while ((m = re.exec(txt)) !== null) {
+        verts.push(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]));
+      }
+      positions = new Float32Array(verts);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    g.computeVertexNormals();
+    return g;
+  }
+
+  // ---------- Edge Tab & Groove Detector (Works on ANY uploaded STL) ----------
+  function detectEdgeFeatures(geom) {
+    const pos = geom.attributes.position.array;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (let i = 0; i < pos.length; i += 3) {
+      const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    const zLimit = minZ + (maxZ - minZ) * 0.45;
+    const xBins = new Map(), yBins = new Map();
+    const bin = v => Math.round(v * 2) / 2; // 0.5 mm bins
+    for (let i = 0; i < pos.length; i += 3) {
+      if (pos[i + 2] > zLimit) continue;
+      const bx = bin(pos[i]), by = bin(pos[i + 1]);
+      xBins.set(bx, (xBins.get(bx) || 0) + 1);
+      yBins.set(by, (yBins.get(by) || 0) + 1);
+    }
+    // Find dominant outer body walls (ignoring sparse protruding tab vertices)
+    const maxXC = Math.max(1, ...xBins.values());
+    const maxYC = Math.max(1, ...yBins.values());
+    const xThresh = Math.max(4, maxXC * 0.18);
+    const yThresh = Math.max(4, maxYC * 0.18);
+
+    const xWallBins = [...xBins.entries()].filter(([k, c]) => c >= xThresh).map(([k]) => k).sort((a, b) => a - b);
+    const yWallBins = [...yBins.entries()].filter(([k, c]) => c >= yThresh).map(([k]) => k).sort((a, b) => a - b);
+
+    const bodyMinX = xWallBins.length ? xWallBins[0] : minX;
+    const bodyMaxX = xWallBins.length ? xWallBins[xWallBins.length - 1] : maxX;
+    const bodyMinY = yWallBins.length ? yWallBins[0] : minY;
+    const bodyMaxY = yWallBins.length ? yWallBins[yWallBins.length - 1] : maxY;
+
+    const tabPlusX = Math.max(0, maxX - bodyMaxX);
+    const tabMinusX = Math.max(0, bodyMinX - minX);
+    const tabPlusY = Math.max(0, maxY - bodyMaxY);
+    const tabMinusY = Math.max(0, bodyMinY - minY);
+
+    return {
+      minX, maxX, minY, maxY, minZ, maxZ,
+      bodyMinX, bodyMaxX, bodyMinY, bodyMaxY,
+      pitchX: Math.max(1, bodyMaxX - bodyMinX),
+      pitchY: Math.max(1, bodyMaxY - bodyMinY),
+      hasTabPlusX: tabPlusX > 0.6,
+      hasTabMinusX: tabMinusX > 0.6,
+      hasTabPlusY: tabPlusY > 0.6,
+      hasTabMinusY: tabMinusY > 0.6,
+      tabSizeX: Math.max(tabPlusX, tabMinusX),
+      tabSizeY: Math.max(tabPlusY, tabMinusY)
+    };
+  }
+
+  function autoConnectGrooves(axis = 'x') {
+    if (state.models.length < 2) {
+      showToast('Load at least 2 STL models to connect grooves');
+      return;
+    }
+    const anchor = state.models[0];
+    const af = anchor.edgeFeatures;
+    let cursorX = anchor.basePos[0];
+    let cursorY = anchor.basePos[1];
+    anchor.gridXY = [0, 0];
+
+    for (let i = 1; i < state.models.length; i++) {
+      const m = state.models[i];
+      const mf = m.edgeFeatures;
+      if (axis === 'x') {
+        // Align bodyMinX of m flush against bodyMaxX of previous model so tabs seat inside grooves
+        const prev = state.models[i - 1];
+        const pf = prev.edgeFeatures;
+        const targetX = prev.basePos[0] + pf.bodyMaxX - mf.bodyMinX;
+        const targetY = prev.basePos[1] + (pf.bodyMinY - mf.bodyMinY);
+        m.basePos = [targetX, targetY, prev.basePos[2]];
+        m.gridXY = [i, 0];
+        cursorX = targetX;
+      } else {
+        const prev = state.models[i - 1];
+        const pf = prev.edgeFeatures;
+        const targetX = prev.basePos[0] + (pf.bodyMinX - mf.bodyMinX);
+        const targetY = prev.basePos[1] + pf.bodyMaxY - mf.bodyMinY;
+        m.basePos = [targetX, targetY, prev.basePos[2]];
+        m.gridXY = [0, i];
+        cursorY = targetY;
+      }
+    }
+    state.explode = 0;
+    updateModelTransforms();
+    fitCamera();
+    renderPanel();
+    const pitchLabel = axis === 'x' ? af.pitchX.toFixed(1) : af.pitchY.toFixed(1);
+    showToast(`Connected ${state.models.length} models along ${axis.toUpperCase()} (pitch ≈ ${pitchLabel} mm)`);
+  }
+
+  function snapSelectedToNeighbor(dx, dy) {
+    if (state.models.length < 2) {
+      // If only 1 model exists, duplicate it adjacent via detected grooves!
+      const only = getSelected();
+      if (!only) { showToast('Upload an STL file first'); return; }
+      const dup = addModel(`${only.name} #${state.models.length + 1}`, only.geometry, {
+        kind: only.kind,
+        pos: [only.basePos[0], only.basePos[1], only.basePos[2]],
+        color: BASE_COLORS[state.models.length % BASE_COLORS.length]
+      });
+      state.selectedId = dup.id;
+    }
+    const sel = getSelected();
+    const ref = state.models.find(m => m.id !== sel.id);
+    if (!sel || !ref) return;
+    const sf = sel.edgeFeatures, rf = ref.edgeFeatures;
+    if (dx === 1) sel.basePos = [ref.basePos[0] + rf.bodyMaxX - sf.bodyMinX, ref.basePos[1] + (rf.bodyMinY - sf.bodyMinY), ref.basePos[2]];
+    if (dx === -1) sel.basePos = [ref.basePos[0] + rf.bodyMinX - sf.bodyMaxX, ref.basePos[1] + (rf.bodyMinY - sf.bodyMinY), ref.basePos[2]];
+    if (dy === 1) sel.basePos = [ref.basePos[0] + (rf.bodyMinX - sf.bodyMinX), ref.basePos[1] + rf.bodyMaxY - sf.bodyMinY, ref.basePos[2]];
+    if (dy === -1) sel.basePos = [ref.basePos[0] + (rf.bodyMinX - sf.bodyMinX), ref.basePos[1] + rf.bodyMinY - sf.bodyMaxY, ref.basePos[2]];
+    sel.gridXY = [ref.gridXY ? ref.gridXY[0] + dx : dx, ref.gridXY ? ref.gridXY[1] + dy : dy];
+    state.explode = 0;
+    updateModelTransforms();
+    fitCamera();
+    renderPanel();
+    showToast(`Snapped ${sel.name} to ${dx > 0 ? '+X' : dx < 0 ? '-X' : dy > 0 ? '+Y' : '-Y'} groove`);
+  }
+
+  function stackSelectedOnRef() {
+    if (state.models.length < 2) { showToast('Load 2 models (e.g. Base + Cap) to stack'); return; }
+    const sel = getSelected();
+    const ref = state.models.find(m => m.id !== sel.id);
+    if (!sel || !ref) return;
+    const sf = sel.edgeFeatures, rf = ref.edgeFeatures;
+    const cxRef = (rf.bodyMinX + rf.bodyMaxX) / 2 + ref.basePos[0];
+    const cyRef = (rf.bodyMinY + rf.bodyMaxY) / 2 + ref.basePos[1];
+    const cxSel = (sf.bodyMinX + sf.bodyMaxX) / 2;
+    const cySel = (sf.bodyMinY + sf.bodyMaxY) / 2;
+    sel.basePos = [cxRef - cxSel, cyRef - cySel, ref.basePos[2] + rf.maxZ];
+    state.explode = 0;
+    updateModelTransforms();
+    fitCamera();
+    renderPanel();
+    showToast(`Aligned ${sel.name} centered on top of ${ref.name}`);
+  }
+
+  // ---------- Mesh Analyzer (Matches viewSTL Print Check) ----------
+  function analyzeGeometry(geom) {
+    const pos = geom.attributes.position.array;
+    const triCount = pos.length / 9;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    let area = 0, vol = 0, degTris = 0;
+    const edgeCount = new Map();
+    const keyPt = (x, y, z) => `${Math.round(x * 100)},${Math.round(y * 100)},${Math.round(z * 100)}`;
+
+    const parent = new Int32Array(triCount);
+    const vToTri = new Map();
+    for (let i = 0; i < triCount; i++) parent[i] = i;
+    const find = x => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+    const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };
+
+    for (let i = 0; i < triCount; i++) {
+      const o = i * 9;
+      const ax = pos[o], ay = pos[o + 1], az = pos[o + 2];
+      const bx = pos[o + 3], by = pos[o + 4], bz = pos[o + 5];
+      const cx = pos[o + 6], cy = pos[o + 7], cz = pos[o + 8];
+      minX = Math.min(minX, ax, bx, cx); minY = Math.min(minY, ay, by, cy); minZ = Math.min(minZ, az, bz, cz);
+      maxX = Math.max(maxX, ax, bx, cx); maxY = Math.max(maxY, ay, by, cy); maxZ = Math.max(maxZ, az, bz, cz);
+
+      const abx = bx - ax, aby = by - ay, abz = bz - az;
+      const acx = cx - ax, acy = cy - ay, acz = cz - az;
+      const nx = aby * acz - abz * acy;
+      const ny = abz * acx - abx * acz;
+      const nz = abx * acy - aby * acx;
+      const triArea = 0.5 * Math.hypot(nx, ny, nz);
+      if (triArea < 1e-6) degTris++;
+      area += triArea;
+      vol += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
+
+      const ka = keyPt(ax, ay, az), kb = keyPt(bx, by, bz), kc = keyPt(cx, cy, cz);
+      for (const k of [ka, kb, kc]) {
+        if (vToTri.has(k)) union(i, vToTri.get(k));
+        else vToTri.set(k, i);
+      }
+      const edges = [[ka, kb], [kb, kc], [kc, ka]];
+      for (const [u, v] of edges) {
+        const ek = u < v ? `${u}|${v}` : `${v}|${u}`;
+        edgeCount.set(ek, (edgeCount.get(ek) || 0) + 1);
+      }
+    }
+    let openEdges = 0, nonManifold = 0;
+    for (const c of edgeCount.values()) {
+      if (c === 1) openEdges++;
+      else if (c > 2) nonManifold++;
+    }
+    const shells = new Set();
+    for (let i = 0; i < triCount; i++) shells.add(find(i));
+
+    return {
+      triangles: triCount,
+      dx: maxX - minX, dy: maxY - minY, dz: maxZ - minZ,
+      areaMm2: area,
+      volCm3: Math.abs(vol) / 1000,
+      degTris, openEdges, nonManifold,
+      shells: shells.size,
+      isWatertight: openEdges === 0 && nonManifold === 0
+    };
+  }
+
+  // ---------- Export Binary STL ----------
+  function exportModelsToBinarySTL(items, filename) {
+    let totalTris = 0;
+    items.forEach(it => { totalTris += it.geometry.attributes.position.count / 3; });
+    const buf = new ArrayBuffer(84 + totalTris * 50);
+    const dv = new DataView(buf);
+    const hdr = "STL Snap Studio Export (mm)";
+    for (let i = 0; i < 80; i++) dv.setUint8(i, i < hdr.length ? hdr.charCodeAt(i) : 0);
+    dv.setUint32(80, totalTris, true);
+    let off = 84;
+    const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+    const cb = new THREE.Vector3(), ab = new THREE.Vector3();
+    items.forEach(it => {
+      it.mesh.updateMatrixWorld(true);
+      const m = it.mesh.matrixWorld;
+      const pos = it.geometry.attributes.position.array;
+      for (let i = 0; i < pos.length; i += 9) {
+        vA.set(pos[i], pos[i + 1], pos[i + 2]).applyMatrix4(m);
+        vB.set(pos[i + 3], pos[i + 4], pos[i + 5]).applyMatrix4(m);
+        vC.set(pos[i + 6], pos[i + 7], pos[i + 8]).applyMatrix4(m);
+        cb.subVectors(vC, vB); ab.subVectors(vA, vB); cb.cross(ab).normalize();
+        dv.setFloat32(off, cb.x, true); dv.setFloat32(off + 4, cb.y, true); dv.setFloat32(off + 8, cb.z, true); off += 12;
+        for (const v of [vA, vB, vC]) {
+          dv.setFloat32(off, v.x, true); dv.setFloat32(off + 4, v.y, true); dv.setFloat32(off + 8, v.z, true); off += 12;
+        }
+        dv.setUint16(off, 0, true); off += 2;
+      }
+    });
+    const blob = new Blob([buf], { type: 'application/octet-stream' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename.endsWith('.stl') ? filename : `${filename}.stl`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 200);
+    showToast(`Downloaded ${a.download}`);
+  }
+
+  // ---------- Three.js Scene Setup (Z-up world via root rotation) ----------
+  const viewport = document.getElementById('viewport');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#F4F6F8');
+
+  const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 4000);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.localClippingEnabled = true;
+  viewport.appendChild(renderer.domElement);
+
+  const hemiLight = new THREE.HemisphereLight(0xffffff, 0xcbd5e1, 0.85);
+  scene.add(hemiLight);
+  const dir1 = new THREE.DirectionalLight(0xffffff, 0.72);
+  dir1.position.set(160, 220, 180);
+  scene.add(dir1);
+  const dir2 = new THREE.DirectionalLight(0xdfe8f5, 0.35);
+  dir2.position.set(-180, -80, -160);
+  scene.add(dir2);
+
+  // CAD Z-up container mapped cleanly into Three.js Y-up
+  const worldRoot = new THREE.Group();
+  worldRoot.rotation.x = -Math.PI / 2;
+  scene.add(worldRoot);
+
+  const gridHelper = new THREE.GridHelper(600, 60, 0x94a3b8, 0xdbe2ea);
+  gridHelper.position.y = -0.05;
+  scene.add(gridHelper);
+
+  const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 200);
+  const sectionHelper = new THREE.PlaneHelper(clipPlane, 260, 0xe11d48);
+  sectionHelper.visible = false;
+  scene.add(sectionHelper);
+
+  // ---------- Custom Smooth Orbit/Pan/Zoom Controller ----------
+  const orbit = {
+    target: new THREE.Vector3(50, 5, -50),
+    theta: 0.72,
+    phi: 0.92,
+    radius: 260,
+    isDragging: false,
+    mode: 'orbit',
+    lastX: 0, lastY: 0,
+    pinchDist: 0
+  };
+  function updateCamera() {
+    orbit.phi = Math.max(0.08, Math.min(Math.PI - 0.08, orbit.phi));
+    orbit.radius = Math.max(30, Math.min(1800, orbit.radius));
+    camera.position.set(
+      orbit.target.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta),
+      orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+      orbit.target.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta)
+    );
+    camera.lookAt(orbit.target);
+  }
+  updateCamera();
+
+  renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+  renderer.domElement.addEventListener('pointerdown', e => {
+    orbit.isDragging = true;
+    orbit.mode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+    orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+    renderer.domElement.setPointerCapture(e.pointerId);
+  });
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (!orbit.isDragging) return;
+    const dx = e.clientX - orbit.lastX, dy = e.clientY - orbit.lastY;
+    orbit.lastX = e.clientX; orbit.lastY = e.clientY;
+    if (orbit.mode === 'orbit') {
+      orbit.theta -= dx * 0.007;
+      orbit.phi -= dy * 0.007;
+    } else {
+      const panScale = orbit.radius * 0.0014;
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+      const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+      orbit.target.addScaledVector(right, -dx * panScale);
+      orbit.target.addScaledVector(up, dy * panScale);
+    }
+    updateCamera();
+  });
+  renderer.domElement.addEventListener('pointerup', e => {
+    orbit.isDragging = false;
+    try { renderer.domElement.releasePointerCapture(e.pointerId); } catch (_) {}
+  });
+  renderer.domElement.addEventListener('wheel', e => {
+    e.preventDefault();
+    orbit.radius *= e.deltaY > 0 ? 1.1 : 0.91;
+    updateCamera();
+  }, { passive: false });
+  renderer.domElement.addEventListener('touchstart', e => {
+    if (e.touches.length === 2) {
+      orbit.isDragging = false;
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      orbit.pinchDist = Math.hypot(dx, dy);
+    }
+  }, { passive: true });
+  renderer.domElement.addEventListener('touchmove', e => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const d = Math.hypot(dx, dy);
+      if (orbit.pinchDist > 0) {
+        orbit.radius *= orbit.pinchDist / Math.max(d, 1);
+        updateCamera();
+      }
+      orbit.pinchDist = d;
+    }
+  }, { passive: true });
+
+  // ---------- App State ----------
+  const BASE_COLORS = ['#4F8C9B', '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#64748B', '#111827'];
+  const state = {
+    models: [], // {id, name, kind:'base'|'cover'|'custom', geometry, mesh, edges, basePos:[x,y,z], rot:[rx,ry,rz], scale:1, color, visible, gridXY:[gx,gy], stats}
+    selectedId: null,
+    activePanel: 'assemble',
+    viewMode: 'solid_edges',
+    smoothShading: false,
+    showGrid: true,
+    bgColor: '#F4F6F8',
+    displayUnit: 'mm',
+    explode: 0, // 0..100
+    section: { enabled: false, axis: 'x', offset: 100, flip: false, showPlane: true },
+    spin: { active: false, axis: 'z', secondsPerTurn: 6, dir: 1 },
+    infillPct: 20,
+    material: 'PETG'
+  };
+
+  let nextId = 1;
+  const cachedBaseGeom = buildMountBaseGeometry();
+  const cachedCoverGeom = buildCoverCapGeometry();
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.opacity = '1';
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+  }
+
+  function makeMaterial(colorHex) {
+    const clips = state.section.enabled ? [clipPlane] : [];
+    const baseOpts = {
+      color: new THREE.Color(colorHex),
+      flatShading: !state.smoothShading,
+      clippingPlanes: clips,
+      clipShadows: true,
+      side: THREE.DoubleSide
+    };
+    if (state.viewMode === 'wireframe') {
+      return new THREE.MeshBasicMaterial({ ...baseOpts, wireframe: true });
+    }
+    if (state.viewMode === 'xray') {
+      return new THREE.MeshStandardMaterial({ ...baseOpts, transparent: true, opacity: 0.34, depthWrite: false, roughness: 0.35 });
+    }
+    if (state.viewMode === 'studio') {
+      return new THREE.MeshStandardMaterial({ ...baseOpts, roughness: 0.82, metalness: 0.05 });
+    }
+    if (state.viewMode === 'orientation') {
+      return new THREE.MeshNormalMaterial({ flatShading: !state.smoothShading, clippingPlanes: clips, side: THREE.DoubleSide });
+    }
+    return new THREE.MeshStandardMaterial({ ...baseOpts, roughness: 0.48, metalness: 0.08 });
+  }
+
+  function applyViewToModel(m) {
+    if (m.mesh.material) m.mesh.material.dispose();
+    m.mesh.material = makeMaterial(m.color);
+    const showEdges = (state.viewMode === 'solid_edges' || state.viewMode === 'mesh');
+    m.edges.visible = showEdges && m.visible;
+    m.mesh.visible = m.visible;
+    if (m.edges.material) {
+      m.edges.material.clippingPlanes = state.section.enabled ? [clipPlane] : [];
+      m.edges.material.color.set(m.id === state.selectedId ? '#1D4ED8' : '#1E293B');
+      m.edges.material.opacity = state.viewMode === 'mesh' ? 0.55 : 0.28;
+      m.edges.material.transparent = true;
+    }
+  }
+
+  function applyAllViews() {
+    scene.background = new THREE.Color(state.bgColor);
+    gridHelper.visible = state.showGrid;
+    updateClipPlane();
+    state.models.forEach(applyViewToModel);
+  }
+
+  function updateClipPlane() {
+    if (!state.section.enabled) { sectionHelper.visible = false; return; }
+    const s = state.section.flip ? -1 : 1;
+    // Map CAD axis to Three.js world axis (worldRoot rotated -90 deg around X: CAD(x,y,z) -> World(x, z, -y))
+    if (state.section.axis === 'x') {
+      clipPlane.set(new THREE.Vector3(-s, 0, 0), s * state.section.offset);
+    } else if (state.section.axis === 'y') {
+      clipPlane.set(new THREE.Vector3(0, 0, s), s * state.section.offset);
+    } else {
+      clipPlane.set(new THREE.Vector3(0, -s, 0), s * state.section.offset);
+    }
+    sectionHelper.visible = state.section.showPlane;
+  }
+
+  function updateModelTransforms() {
+    const exp = state.explode / 100;
+    for (const m of state.models) {
+      let tx = m.basePos[0], ty = m.basePos[1], tz = m.basePos[2];
+      if (m.gridXY && exp > 0) {
+        tx += m.gridXY[0] * 32 * exp;
+        ty += m.gridXY[1] * 32 * exp;
+      }
+      if (m.kind === 'cover' && exp > 0) {
+        tz += 34 * exp;
+      }
+      m.mesh.position.set(tx, ty, tz);
+      m.mesh.rotation.set(m.rot[0] * Math.PI / 180, m.rot[1] * Math.PI / 180, m.rot[2] * Math.PI / 180);
+      m.mesh.scale.setScalar(m.scale);
+    }
+  }
+
+  function addModel(name, geometry, opts = {}) {
+    const id = nextId++;
+    const color = opts.color || (opts.kind === 'cover' ? '#E2E8F0' : '#4F8C9B');
+    const mesh = new THREE.Mesh(geometry, makeMaterial(color));
+    const edgeAngle = state.viewMode === 'mesh' ? 1 : 28;
+    const edgeGeom = new THREE.EdgesGeometry(geometry, edgeAngle);
+    const edges = new THREE.LineSegments(edgeGeom, new THREE.LineBasicMaterial({ color: 0x1E293B, transparent: true, opacity: 0.28 }));
+    mesh.add(edges);
+    worldRoot.add(mesh);
+
+    const model = {
+      id, name,
+      kind: opts.kind || 'custom',
+      geometry, mesh, edges,
+      basePos: opts.pos ? [...opts.pos] : [0, 0, 0],
+      rot: opts.rot ? [...opts.rot] : [0, 0, 0],
+      scale: opts.scale || 1,
+      color,
+      visible: true,
+      gridXY: opts.gridXY || null,
+      stats: analyzeGeometry(geometry),
+      edgeFeatures: detectEdgeFeatures(geometry)
+    };
+    state.models.push(model);
+    state.selectedId = id;
+    applyViewToModel(model);
+    updateModelTransforms();
+    updateBadges();
+    return model;
+  }
+
+  function clearScene() {
+    for (const m of state.models) {
+      worldRoot.remove(m.mesh);
+      if (m.mesh.material) m.mesh.material.dispose();
+      if (m.edges && m.edges.geometry) m.edges.geometry.dispose();
+      if (m.kind === 'custom') m.geometry.dispose();
+    }
+    state.models = [];
+    state.selectedId = null;
+    updateBadges();
+  }
+
+  function fitCamera() {
+    if (state.models.length === 0) return;
+    const box = new THREE.Box3();
+    for (const m of state.models) {
+      if (!m.visible) continue;
+      m.mesh.updateMatrixWorld(true);
+      box.expandByObject(m.mesh);
+    }
+    if (box.isEmpty()) return;
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.y, size.z, 20);
+    orbit.target.copy(center);
+    orbit.radius = maxDim * 1.48;
+    updateCamera();
+  }
+
+  function loadPreset(presetName) {
+    clearScene();
+    state.explode = 0;
+    if (presetName === 'pair') {
+      addModel('mount_base_v2.stl', cachedBaseGeom, { kind: 'base', pos: [0, 0, 0], gridXY: [0, 0], color: '#4F8C9B' });
+      addModel('cover_cap_v1.stl', cachedCoverGeom, { kind: 'cover', pos: [0, 0, 7.5], gridXY: [0, 0], color: '#E2E8F0' });
+      document.getElementById('activeLabel').textContent = '1×1 Pair (Base + Cap)';
+      state.explode = 45;
+    } else if (presetName === '2x1') {
+      addModel('Base (0,0)', cachedBaseGeom, { kind: 'base', pos: [0, 0, 0], gridXY: [0, 0], color: '#4F8C9B' });
+      addModel('Base (1,0)', cachedBaseGeom, { kind: 'base', pos: [PITCH, 0, 0], gridXY: [1, 0], color: '#3B82F6' });
+      document.getElementById('activeLabel').textContent = '2×1 Joined Bases (Demo)';
+      state.explode = 0;
+    } else if (presetName === '2x2') {
+      const baseColors = ['#4F8C9B', '#3B82F6', '#0EA5E9', '#64748B'];
+      const capColors = ['#F8FAFC', '#E2E8F0', '#FDE68A', '#DBEAFE'];
+      let ci = 0;
+      for (let gx = 0; gx < 2; gx++) {
+        for (let gy = 0; gy < 2; gy++) {
+          addModel(`Base (${gx},${gy})`, cachedBaseGeom, { kind: 'base', pos: [gx * PITCH, gy * PITCH, 0], gridXY: [gx, gy], color: baseColors[ci] });
+          addModel(`Cap (${gx},${gy})`, cachedCoverGeom, { kind: 'cover', pos: [gx * PITCH, gy * PITCH, 7.5], gridXY: [gx, gy], color: capColors[ci] });
+          ci++;
+        }
+      }
+      document.getElementById('activeLabel').textContent = '2×2 Joined Grid + 4 Caps';
+      state.explode = 18;
+    }
+    updateModelTransforms();
+    fitCamera();
+    renderPanel();
+  }
+
+  function addAdjacentBase(dx, dy) {
+    const ref = state.models.find(m => m.id === state.selectedId && m.kind === 'base') || state.models.find(m => m.kind === 'base');
+    const gx = ref && ref.gridXY ? ref.gridXY[0] + dx : dx;
+    const gy = ref && ref.gridXY ? ref.gridXY[1] + dy : dy;
+    const exists = state.models.some(m => m.kind === 'base' && m.gridXY && m.gridXY[0] === gx && m.gridXY[1] === gy);
+    if (exists) { showToast(`Base already exists at (${gx}, ${gy})`); return; }
+    const col = BASE_COLORS[(Math.abs(gx * 3 + gy * 5)) % BASE_COLORS.length];
+    addModel(`Base (${gx},${gy})`, cachedBaseGeom, { kind: 'base', pos: [gx * PITCH, gy * PITCH, 0], gridXY: [gx, gy], color: col });
+    showToast(`Joined Base at (${gx}, ${gy}) via dovetail`);
+    fitCamera();
+    renderPanel();
+  }
+
+  function snapCoverToSelectedBase() {
+    const ref = state.models.find(m => m.id === state.selectedId && m.kind === 'base') || state.models.find(m => m.kind === 'base');
+    if (!ref) { showToast('Add a mount base first'); return; }
+    const gx = ref.gridXY ? ref.gridXY[0] : 0;
+    const gy = ref.gridXY ? ref.gridXY[1] : 0;
+    addModel(`Cap (${gx},${gy})`, cachedCoverGeom, {
+      kind: 'cover',
+      pos: [ref.basePos[0], ref.basePos[1], ref.basePos[2] + 7.5],
+      gridXY: [gx, gy],
+      color: '#F1F5F9'
+    });
+    showToast(`Snapped cover onto Base (${gx}, ${gy})`);
+    renderPanel();
+  }
+
+  function updateBadges() {
+    document.getElementById('modelCountBadge').textContent = state.models.length;
+    const es = document.getElementById('emptyState');
+    if (es) es.style.display = state.models.length === 0 ? 'flex' : 'none';
+  }
+
+  function getSelected() {
+    return state.models.find(m => m.id === state.selectedId) || state.models[0] || null;
+  }
+
+  function fmtDim(mm) {
+    return state.displayUnit === 'in' ? `${(mm / 25.4).toFixed(3)} in` : `${mm.toFixed(1)} mm`;
+  }
+
+  // ---------- Panel Rendering ----------
+  const panelEl = document.getElementById('toolPanel');
+  const panelTitle = document.getElementById('panelTitle');
+  const panelBody = document.getElementById('panelBody');
+
+  function openPanel(name) {
+    state.activePanel = name;
+    panelEl.classList.remove('hidden');
+    document.querySelectorAll('[data-panel]').forEach(b => b.classList.toggle('active', b.dataset.panel === name));
+    renderPanel();
+  }
+
+  function renderPanel() {
+    const titles = {
+      assemble: 'Join & Interlock Assembly',
+      models: 'Models & Transform',
+      view: 'View & Display',
+      section: 'Section Cut & Joint Check',
+      info: 'Geometry & Print Analysis',
+      save: 'Export Binary STL'
+    };
+    panelTitle.textContent = titles[state.activePanel] || 'Controls';
+
+    if (state.activePanel === 'assemble') {
+      const sel = getSelected();
+      const ef = sel ? sel.edgeFeatures : null;
+      const tabStr = ef ? [
+        ef.hasTabPlusX ? '+X' : '',
+        ef.hasTabMinusX ? '-X' : '',
+        ef.hasTabPlusY ? '+Y' : '',
+        ef.hasTabMinusY ? '-Y' : ''
+      ].filter(Boolean).join(', ') || 'None detected' : '—';
+
+      panelBody.innerHTML = `
+        <div class="space-y-2.5">
+          <div class="p-2.5 rounded-xl bg-blue-50/80 border border-blue-200 space-y-2">
+            <div class="font-bold text-blue-950 text-[11.5px]">Connect Your Uploaded Models</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btnAutoConnX" class="py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px]">Auto-Join Row (X)</button>
+              <button id="btnAutoConnY" class="py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px]">Auto-Join Col (Y)</button>
+            </div>
+            <div class="grid grid-cols-4 gap-1">
+              <button data-adj="1,0" class="adjBtn py-1.5 rounded-md bg-white border border-blue-200 hover:bg-blue-600 hover:text-white font-semibold text-[11px]">+X</button>
+              <button data-adj="-1,0" class="adjBtn py-1.5 rounded-md bg-white border border-blue-200 hover:bg-blue-600 hover:text-white font-semibold text-[11px]">-X</button>
+              <button data-adj="0,1" class="adjBtn py-1.5 rounded-md bg-white border border-blue-200 hover:bg-blue-600 hover:text-white font-semibold text-[11px]">+Y</button>
+              <button data-adj="0,-1" class="adjBtn py-1.5 rounded-md bg-white border border-blue-200 hover:bg-blue-600 hover:text-white font-semibold text-[11px]">-Y</button>
+            </div>
+            <button id="btnStackCenter" class="w-full py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 font-semibold text-[11px]">Stack Selected Centered on Top</button>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-slate-700">Explode Assembly</span>
+              <span id="explodeVal" class="font-bold text-blue-700">${state.explode}%</span>
+            </div>
+            <input id="explodeSlider" type="range" min="0" max="100" value="${state.explode}" class="w-full" />
+            <div class="flex justify-between text-[10px] text-slate-500">
+              <span>Fully locked</span><span>Slide grooves apart</span>
+            </div>
+          </div>
+
+          ${ef ? `
+          <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-[11px] space-y-1 text-emerald-900">
+            <div class="font-bold">Detected Edge Profile (${sel.name})</div>
+            <div class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10.5px]">
+              <span>Body Pitch X × Y:</span><span class="font-semibold text-right">${ef.pitchX.toFixed(1)} × ${ef.pitchY.toFixed(1)} mm</span>
+              <span>Protruding Tabs:</span><span class="font-semibold text-right">${tabStr}</span>
+              <span>Max Tab Depth:</span><span class="font-semibold text-right">${Math.max(ef.tabSizeX, ef.tabSizeY).toFixed(2)} mm</span>
+            </div>
+          </div>` : `
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500">
+            Upload your <code>.stl</code> files above — edge tabs &amp; body pitch will be auto-detected here.
+          </div>`}
+
+          <div class="pt-1 border-t border-slate-200">
+            <div class="text-[10.5px] font-semibold text-slate-500 mb-1.5">Built-in Fallback Samples (Optional)</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="preset2x1" class="px-2 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[10.5px] font-semibold">2× Base</button>
+              <button id="presetPair" class="px-2 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[10.5px] font-semibold">Base + Cap</button>
+              <button id="preset2x2" class="px-2 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[10.5px] font-semibold">2×2 Grid</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('btnAutoConnX').onclick = () => autoConnectGrooves('x');
+      document.getElementById('btnAutoConnY').onclick = () => autoConnectGrooves('y');
+      document.getElementById('btnStackCenter').onclick = stackSelectedOnRef;
+      document.getElementById('presetPair').onclick = () => loadPreset('pair');
+      document.getElementById('preset2x1').onclick = () => loadPreset('2x1');
+      document.getElementById('preset2x2').onclick = () => loadPreset('2x2');
+      document.getElementById('explodeSlider').oninput = e => {
+        state.explode = parseInt(e.target.value, 10);
+        document.getElementById('explodeVal').textContent = `${state.explode}%`;
+        updateModelTransforms();
+      };
+      document.querySelectorAll('.adjBtn').forEach(btn => {
+        btn.onclick = () => {
+          const [dx, dy] = btn.dataset.adj.split(',').map(Number);
+          snapSelectedToNeighbor(dx, dy);
+        };
+      });
+      return;
+    }
+
+    if (state.activePanel === 'models') {
+      const sel = getSelected();
+      const listHtml = state.models.map(m => `
+        <div data-sel="${m.id}" class="mRow flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border cursor-pointer ${m.id === state.selectedId ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:bg-slate-50'}">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-3 h-3 rounded-full shrink-0 border border-black/15" style="background:${m.color}"></span>
+            <span class="truncate font-medium">${m.name}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button data-vis="${m.id}" class="visBtn px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px]">${m.visible ? 'Hide' : 'Show'}</button>
+            <button data-del="${m.id}" class="delBtn px-1.5 py-0.5 rounded bg-white border border-red-200 text-red-600 text-[10px]">×</button>
+          </div>
+        </div>
+      `).join('') || '<div class="text-slate-400 text-center py-3">No models loaded.</div>';
+
+      panelBody.innerHTML = `
+        <div class="space-y-3">
+          <div class="space-y-1 max-h-36 overflow-y-auto panel-scroll">${listHtml}</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btnDupModel" class="py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-semibold">Duplicate</button>
+            <button id="btnClearScene" class="py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-semibold">Clear Scene</button>
+          </div>
+          ${sel ? `
+          <div class="pt-2 border-t border-slate-200 space-y-2">
+            <div class="font-semibold text-slate-700">Transform: <span class="text-blue-700">${sel.name}</span></div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <label class="block"><span class="text-[10px] text-slate-500">X (mm)</span>
+                <input id="posX" type="number" step="1" value="${sel.basePos[0]}" class="w-full px-2 py-1 rounded-md border border-slate-300" /></label>
+              <label class="block"><span class="text-[10px] text-slate-500">Y (mm)</span>
+                <input id="posY" type="number" step="1" value="${sel.basePos[1]}" class="w-full px-2 py-1 rounded-md border border-slate-300" /></label>
+              <label class="block"><span class="text-[10px] text-slate-500">Z (mm)</span>
+                <input id="posZ" type="number" step="0.5" value="${sel.basePos[2]}" class="w-full px-2 py-1 rounded-md border border-slate-300" /></label>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <label class="block"><span class="text-[10px] text-slate-500">Rot X°</span>
+                <input id="rotX" type="number" step="15" value="${sel.rot[0]}" class="w-full px-2 py-1 rounded-md border border-slate-300" /></label>
+              <label class="block"><span class="text-[10px] text-slate-500">Rot Y°</span>
+                <input id="rotY" type="number" step="15" value="${sel.rot[1]}" class="w-full px-2 py-1 rounded-md border border-slate-300" /></label>
+              <label class="block"><span class="text-[10px] text-slate-500">Rot Z°</span>
+                <input id="rotZ" type="number" step="15" value="${sel.rot[2]}" class="w-full px-2 py-1 rounded-md border border-slate-300" /></label>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <label class="flex-1"><span class="text-[10px] text-slate-500">Scale %</span>
+                <input id="scalePct" type="number" min="1" max="1000" value="${Math.round(sel.scale * 100)}" class="w-full px-2 py-1 rounded-md border border-slate-300" /></label>
+              <button id="btnResetTr" class="mt-3.5 px-3 py-1 rounded-md border border-slate-300 hover:bg-slate-100 font-semibold">Reset</button>
+            </div>
+          </div>
+          ` : ''}
+          <div class="pt-2 border-t border-slate-200 space-y-1.5">
+            <div class="font-semibold text-slate-700">Scene Arrangement</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btnArrangeSide" class="py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-medium">Side by Side</button>
+              <button id="btnSpinToggle" class="py-1.5 rounded-lg border ${state.spin.active ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-200 hover:bg-slate-50'} font-medium">${state.spin.active ? 'Stop Spin' : 'Turntable Spin'}</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.querySelectorAll('.mRow').forEach(row => {
+        row.onclick = e => {
+          if (e.target.closest('button')) return;
+          state.selectedId = Number(row.dataset.sel);
+          applyAllViews();
+          renderPanel();
+        };
+      });
+      document.querySelectorAll('.visBtn').forEach(b => {
+        b.onclick = () => {
+          const m = state.models.find(x => x.id === Number(b.dataset.vis));
+          if (m) { m.visible = !m.visible; applyViewToModel(m); renderPanel(); }
+        };
+      });
+      document.querySelectorAll('.delBtn').forEach(b => {
+        b.onclick = () => {
+          const id = Number(b.dataset.del);
+          const idx = state.models.findIndex(x => x.id === id);
+          if (idx >= 0) {
+            worldRoot.remove(state.models[idx].mesh);
+            state.models.splice(idx, 1);
+            if (state.selectedId === id) state.selectedId = state.models[0]?.id || null;
+            updateBadges();
+            renderPanel();
+          }
+        };
+      });
+      document.getElementById('btnDupModel').onclick = () => {
+        const s = getSelected();
+        if (!s) return;
+        addModel(`${s.name} copy`, s.geometry, { kind: s.kind, pos: [s.basePos[0] + 110, s.basePos[1], s.basePos[2]], color: s.color });
+        fitCamera();
+        renderPanel();
+      };
+      document.getElementById('btnClearScene').onclick = () => { clearScene(); renderPanel(); };
+      document.getElementById('btnArrangeSide').onclick = () => {
+        let x = 0;
+        state.models.forEach(m => {
+          m.basePos = [x, 0, m.kind === 'cover' ? 4.4 : 0];
+          m.gridXY = null;
+          x += Math.max(m.stats.dx, 100) + 18;
+        });
+        state.explode = 0;
+        updateModelTransforms();
+        fitCamera();
+        showToast('Arranged models side by side');
+      };
+      document.getElementById('btnSpinToggle').onclick = () => {
+        state.spin.active = !state.spin.active;
+        renderPanel();
+      };
+      if (sel) {
+        const bind = (id, fn) => { const el = document.getElementById(id); el.oninput = () => { fn(parseFloat(el.value) || 0); updateModelTransforms(); }; };
+        bind('posX', v => sel.basePos[0] = v);
+        bind('posY', v => sel.basePos[1] = v);
+        bind('posZ', v => sel.basePos[2] = v);
+        bind('rotX', v => sel.rot[0] = v);
+        bind('rotY', v => sel.rot[1] = v);
+        bind('rotZ', v => sel.rot[2] = v);
+        document.getElementById('scalePct').oninput = e => { sel.scale = Math.max(0.01, (parseFloat(e.target.value) || 100) / 100); updateModelTransforms(); };
+        document.getElementById('btnResetTr').onclick = () => { sel.rot = [0, 0, 0]; sel.scale = 1; updateModelTransforms(); renderPanel(); };
+      }
+      return;
+    }
+
+    if (state.activePanel === 'view') {
+      const sel = getSelected();
+      const modes = [
+        ['solid', 'Solid'], ['solid_edges', 'Solid + Edges'],
+        ['wireframe', 'Wireframe'], ['xray', 'X-ray'],
+        ['mesh', 'Mesh Overlay'], ['studio', 'Studio'],
+        ['orientation', 'Face Orientation']
+      ];
+      panelBody.innerHTML = `
+        <div class="space-y-3">
+          <div class="grid grid-cols-2 gap-1.5">
+            ${modes.map(([k, label]) => `<button data-vmode="${k}" class="vmBtn py-1.5 px-2 rounded-lg border font-medium text-left ${state.viewMode === k ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-200 hover:bg-slate-50'}">${label}</button>`).join('')}
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <label class="flex items-center gap-1.5 cursor-pointer"><input id="chkSmooth" type="checkbox" ${state.smoothShading ? 'checked' : ''}/> Smooth shading</label>
+            <label class="flex items-center gap-1.5 cursor-pointer"><input id="chkGrid" type="checkbox" ${state.showGrid ? 'checked' : ''}/> Grid</label>
+            <button id="btnUnitToggle" class="px-2 py-1 rounded border border-slate-200 font-semibold">${state.displayUnit.toUpperCase()}</button>
+          </div>
+          ${sel ? `
+          <div class="pt-2 border-t border-slate-200">
+            <div class="text-[11px] font-semibold text-slate-600 mb-1.5">Selected Model Color (${sel.name})</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${BASE_COLORS.map(c => `<button data-col="${c}" class="colBtn w-6 h-6 rounded-full border-2 ${sel.color === c ? 'border-slate-900 scale-110' : 'border-white shadow'}" style="background:${c}"></button>`).join('')}
+            </div>
+          </div>` : ''}
+          <div class="pt-2 border-t border-slate-200">
+            <div class="text-[11px] font-semibold text-slate-600 mb-1.5">Background</div>
+            <div class="grid grid-cols-4 gap-1.5">
+              ${[['#F4F6F8', 'Default'], ['#FFFFFF', 'White'], ['#F6F0E4', 'Warm'], ['#1E293B', 'Dark']].map(([hex, n]) =>
+                `<button data-bg="${hex}" class="bgBtn py-1.5 rounded-lg border text-[11px] font-medium ${state.bgColor === hex ? 'border-blue-600 ring-1 ring-blue-600' : 'border-slate-200'}">${n}</button>`
+              ).join('')}
+            </div>
+          </div>
+          <button id="btnSnapPng" class="w-full py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold">Save PNG Screenshot</button>
+        </div>
+      `;
+      document.querySelectorAll('.vmBtn').forEach(b => b.onclick = () => { state.viewMode = b.dataset.vmode; applyAllViews(); renderPanel(); });
+      document.getElementById('chkSmooth').onchange = e => { state.smoothShading = e.target.checked; applyAllViews(); };
+      document.getElementById('chkGrid').onchange = e => { state.showGrid = e.target.checked; applyAllViews(); };
+      document.getElementById('btnUnitToggle').onclick = () => { state.displayUnit = state.displayUnit === 'mm' ? 'in' : 'mm'; renderPanel(); };
+      document.querySelectorAll('.colBtn').forEach(b => b.onclick = () => { if (sel) { sel.color = b.dataset.col; applyViewToModel(sel); renderPanel(); } });
+      document.querySelectorAll('.bgBtn').forEach(b => b.onclick = () => { state.bgColor = b.dataset.bg; applyAllViews(); renderPanel(); });
+      document.getElementById('btnSnapPng').onclick = () => {
+        renderer.render(scene, camera);
+        const a = document.createElement('a');
+        a.href = renderer.domElement.toDataURL('image/png');
+        a.download = 'stl_snap_preview.png';
+        a.click();
+        showToast('Saved PNG screenshot');
+      };
+      return;
+    }
+
+    if (state.activePanel === 'section') {
+      panelBody.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <label class="flex items-center gap-2 font-semibold cursor-pointer">
+              <input id="chkSec" type="checkbox" ${state.section.enabled ? 'checked' : ''} /> Enable Section Cut
+            </label>
+            <button id="btnSecFlip" class="px-2.5 py-1 rounded-md border border-slate-200 font-medium">Flip</button>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            ${['x', 'y', 'z'].map(ax => `<button data-ax="${ax}" class="axBtn py-1.5 rounded-lg border font-semibold uppercase ${state.section.axis === ax ? 'bg-blue-600 text-white border-blue-600' : 'border-slate-200'}">${ax}-axis</button>`).join('')}
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-600">Slice Position</span>
+              <span id="secVal" class="font-bold text-rose-600">${state.section.offset.toFixed(1)} mm</span>
+            </div>
+            <input id="secSlider" type="range" min="-20" max="220" step="0.5" value="${state.section.offset}" class="w-full" />
+          </div>
+          <div class="space-y-1.5 pt-2 border-t border-slate-200">
+            <div class="text-[11px] font-semibold text-slate-600">Inspect Specific Joint</div>
+            <button id="sliceDovetailX" class="w-full py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-semibold text-left">Slice Dovetail Groove (X = 100 mm, Y = 25)</button>
+            <button id="sliceSnapNode" class="w-full py-1.5 px-2.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-semibold text-left">Slice Peg + Socket Center (Y = 12.5 mm)</button>
+          </div>
+          <label class="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
+            <input id="chkSecPlane" type="checkbox" ${state.section.showPlane ? 'checked' : ''} /> Show cutting plane guide
+          </label>
+        </div>
+      `;
+      document.getElementById('chkSec').onchange = e => { state.section.enabled = e.target.checked; applyAllViews(); };
+      document.getElementById('chkSecPlane').onchange = e => { state.section.showPlane = e.target.checked; updateClipPlane(); };
+      document.getElementById('btnSecFlip').onclick = () => { state.section.flip = !state.section.flip; updateClipPlane(); };
+      document.querySelectorAll('.axBtn').forEach(b => b.onclick = () => { state.section.axis = b.dataset.ax; state.section.enabled = true; applyAllViews(); renderPanel(); });
+      document.getElementById('secSlider').oninput = e => {
+        state.section.offset = parseFloat(e.target.value);
+        state.section.enabled = true;
+        document.getElementById('secVal').textContent = `${state.section.offset.toFixed(1)} mm`;
+        applyAllViews();
+      };
+      document.getElementById('sliceDovetailX').onclick = () => {
+        state.section = { enabled: true, axis: 'y', offset: 25.0, flip: false, showPlane: true };
+        state.explode = 0; updateModelTransforms(); applyAllViews(); renderPanel();
+        showToast('Sliced straight through dovetail joint at Y=25 mm');
+      };
+      document.getElementById('sliceSnapNode').onclick = () => {
+        state.section = { enabled: true, axis: 'y', offset: 12.5, flip: false, showPlane: true };
+        state.explode = 0; updateModelTransforms(); applyAllViews(); renderPanel();
+        showToast('Sliced straight through peg/socket row at Y=12.5 mm');
+      };
+      return;
+    }
+
+    if (state.activePanel === 'info') {
+      const sel = getSelected();
+      if (!sel) { panelBody.innerHTML = '<div class="text-slate-400">Select or add a model to inspect.</div>'; return; }
+      const st = sel.stats;
+      const density = state.material === 'PETG' ? 1.27 : state.material === 'ABS' ? 1.04 : 1.24;
+      const effFactor = 0.35 + (state.infillPct / 100) * 0.65; // approximate shells + infill
+      const estGrams = st.volCm3 * density * effFactor * Math.pow(sel.scale, 3);
+      panelBody.innerHTML = `
+        <div class="space-y-3">
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="font-bold text-slate-800 truncate">${sel.name}</div>
+            <div class="grid grid-cols-2 gap-y-0.5 text-[11px]">
+              <span class="text-slate-500">Triangles</span><span class="font-semibold text-right">${st.triangles.toLocaleString()}</span>
+              <span class="text-slate-500">Size (X×Y×Z)</span><span class="font-semibold text-right">${fmtDim(st.dx * sel.scale)} × ${fmtDim(st.dy * sel.scale)} × ${fmtDim(st.dz * sel.scale)}</span>
+              <span class="text-slate-500">Surface Area</span><span class="font-semibold text-right">${(st.areaMm2 / 100).toFixed(1)} cm²</span>
+              <span class="text-slate-500">Volume (solid)</span><span class="font-semibold text-right">${(st.volCm3 * Math.pow(sel.scale, 3)).toFixed(2)} cm³</span>
+            </div>
+          </div>
+
+          <div class="p-2.5 rounded-xl bg-blue-50/70 border border-blue-200 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-blue-900">Filament Estimate</span>
+              <span class="font-bold text-blue-700 text-sm">${estGrams.toFixed(1)} g</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <select id="selMat" class="px-2 py-1 rounded border border-blue-200 bg-white text-[11px]">
+                ${['PLA', 'PETG', 'ABS'].map(mat => `<option ${state.material === mat ? 'selected' : ''}>${mat}</option>`).join('')}
+              </select>
+              <label class="flex items-center gap-1 text-[10.5px]">Infill
+                <input id="inpInfill" type="number" min="5" max="100" value="${state.infillPct}" class="w-14 px-1.5 py-1 rounded border border-blue-200 bg-white" />%</label>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="text-[11px] font-bold text-slate-700 uppercase tracking-wide">3D Printability Check</div>
+            ${checkRow('Open boundaries', st.openEdges === 0, `${st.openEdges} open`)}
+            ${checkRow('Non-manifold edges', st.nonManifold === 0, `${st.nonManifold} found`)}
+            ${checkRow('Degenerate triangles', st.degTris === 0, `${st.degTris} found`)}
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px]">
+              <span>Connected shells</span>
+              <span class="font-semibold text-slate-700">${st.shells} ${st.shells > 1 ? '(auto-merged by slicer)' : '(single solid)'}</span>
+            </div>
+            <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+              <span>STL Physical Units</span>
+              <span class="font-semibold">Assumed mm</span>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('selMat').onchange = e => { state.material = e.target.value; renderPanel(); };
+      document.getElementById('inpInfill').onchange = e => { state.infillPct = Math.max(5, Math.min(100, Number(e.target.value) || 20)); renderPanel(); };
+      return;
+    }
+
+    if (state.activePanel === 'save') {
+      const sel = getSelected();
+      panelBody.innerHTML = `
+        <div class="space-y-2.5">
+          <div class="text-[11px] text-slate-600">Export directly as binary STL (millimetres) with current positions, rotations, and scale.</div>
+          <label class="block">
+            <span class="text-[10.5px] font-semibold text-slate-600">File Name</span>
+            <input id="exportName" type="text" value="assembly_sample" class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+          </label>
+          <button id="btnExpSel" ${sel ? '' : 'disabled'} class="w-full py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-semibold">Download Selected (${sel ? sel.name : 'None'})</button>
+          <button id="btnExpAll" ${state.models.length ? '' : 'disabled'} class="w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white font-semibold">Download Joined Assembly (${state.models.length} parts)</button>
+        </div>
+      `;
+      document.getElementById('btnExpSel').onclick = () => {
+        if (!sel) return;
+        exportModelsToBinarySTL([sel], document.getElementById('exportName').value || 'part');
+      };
+      document.getElementById('btnExpAll').onclick = () => {
+        if (!state.models.length) return;
+        exportModelsToBinarySTL(state.models.filter(m => m.visible), document.getElementById('exportName').value || 'assembly');
+      };
+    }
+  }
+
+  function checkRow(label, ok, detail) {
+    return `<div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg ${ok ? 'bg-emerald-50 border border-emerald-200 text-emerald-900' : 'bg-red-50 border border-red-200 text-red-900'} text-[11px]">
+      <span>${ok ? '✓ Passed' : '✕ Check'} — ${label}</span>
+      <span class="font-semibold">${detail}</span>
+    </div>`;
+  }
+
+  // ---------- Event Bindings ----------
+  document.querySelectorAll('[data-panel]').forEach(btn => btn.onclick = () => openPanel(btn.dataset.panel));
+  document.getElementById('btnModelsTop').onclick = () => openPanel('models');
+  document.getElementById('btnClosePanel').onclick = () => panelEl.classList.add('hidden');
+  document.getElementById('btnFit').onclick = fitCamera;
+
+  async function handleFiles(fileList) {
+    const files = Array.from(fileList || []).filter(f => f.name.toLowerCase().endsWith('.stl'));
+    if (!files.length) return;
+    for (const f of files) {
+      try {
+        const buf = await f.arrayBuffer();
+        const geom = parseSTL(buf);
+        const m = addModel(f.name, geom, { kind: 'custom', pos: [0, 0, 0], color: BASE_COLORS[state.models.length % BASE_COLORS.length] });
+        if (state.models.length > 1) {
+          const prev = state.models[state.models.length - 2];
+          m.basePos = [prev.basePos[0] + prev.edgeFeatures.bodyMaxX - m.edgeFeatures.bodyMinX, prev.basePos[1], prev.basePos[2]];
+          m.gridXY = [state.models.length - 1, 0];
+        } else {
+          m.gridXY = [0, 0];
+        }
+        document.getElementById('activeLabel').textContent = state.models.length === 1 ? f.name : `${state.models.length} models loaded`;
+        showToast(`Loaded ${f.name}`);
+      } catch (err) {
+        showToast(`Could not read ${f.name}`);
+      }
+    }
+    updateModelTransforms();
+    fitCamera();
+    renderPanel();
+  }
+  document.getElementById('fileInput').addEventListener('change', async e => { await handleFiles(e.target.files); e.target.value = ''; });
+  document.getElementById('emptyFileInput').addEventListener('change', async e => { await handleFiles(e.target.files); e.target.value = ''; });
+  document.getElementById('emptyDemoBase').onclick = () => loadPreset('2x1');
+  document.getElementById('emptyDemoPair').onclick = () => loadPreset('pair');
+
+  window.addEventListener('dragover', e => e.preventDefault());
+  window.addEventListener('drop', async e => {
+    e.preventDefault();
+    if (e.dataTransfer && e.dataTransfer.files) await handleFiles(e.dataTransfer.files);
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // ---------- Animation Loop ----------
+  let lastTs = performance.now();
+  function animate(ts) {
+    requestAnimationFrame(animate);
+    const dt = Math.min((ts - lastTs) / 1000, 0.1);
+    lastTs = ts;
+    if (state.spin.active) {
+      worldRoot.rotation.z += state.spin.dir * (2 * Math.PI / Math.max(state.spin.secondsPerTurn, 1)) * dt;
+    }
+    renderer.render(scene, camera);
+  }
+
+  // Boot empty (upload-first) — user picks their own STL files or chooses a fallback demo
+  updateBadges();
+  renderPanel();
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

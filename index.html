@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>All In One Editor — PDF, Image, Video, Audio &amp; 3D STL Tools</title>
+  <meta name="description" content="Free browser-based tools to edit PDFs, compress and convert images, inspect video, trim audio, and snap 3D STL models. Files stay private on your device." />
+  <meta property="og:title" content="All In One Editor" />
+  <meta property="og:description" content="PDF, Image, Video, Audio, and 3D Printing STL Editor — fast and private right in your browser." />
+  <meta property="og:type" content="website" />
+  <style>
+  :root {
+    --primary: #5E4AE3;
+    --primary-dark: #4938C4;
+    --bg: #F6F7FB;
+    --card: #FFFFFF;
+    --text: #151828;
+    --muted: #646B82;
+    --border: #E5E7F0;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .nav {
+    max-width: 1040px; margin: 0 auto; padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    text-decoration: none; color: var(--text); font-weight: 700; font-size: 16px;
+  }
+  .brand-badge {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--primary); color: #fff;
+    display: grid; place-items: center; font-weight: 800; font-size: 14px;
+  }
+  .nav-links { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nav-links a {
+    text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 600;
+    padding: 6px 10px; border-radius: 8px;
+  }
+  .nav-links a:hover, .nav-links a.active { background: #EEEBFF; color: var(--primary); }
+  main { max-width: 1040px; width: 100%; margin: 0 auto; padding: 28px 16px 48px; flex: 1; }
+  .hero {
+    background: linear-gradient(135deg, #5E4AE3 0%, #3F32A8 100%);
+    color: #fff; border-radius: 22px; padding: 36px 28px; margin-bottom: 24px;
+  }
+  .hero h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.15; margin-bottom: 10px; }
+  .hero p { opacity: 0.92; max-width: 620px; font-size: 15px; margin-bottom: 18px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--primary); color: #fff; border: none; border-radius: 12px;
+    padding: 11px 18px; font-weight: 600; font-size: 14px; cursor: pointer;
+    text-decoration: none; transition: transform .08s, background .15s;
+  }
+  .btn:hover { background: var(--primary-dark); }
+  .btn:active { transform: scale(0.98); }
+  .btn-light { background: #fff; color: var(--primary); }
+  .btn-light:hover { background: #F1EEFF; }
+  .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { background: #F3F4F9; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; text-decoration: none; color: inherit;
+    display: flex; flex-direction: column; gap: 8px; transition: border-color .15s, box-shadow .15s;
+  }
+  a.card:hover { border-color: #C7BFF9; box-shadow: 0 8px 24px rgba(94,74,227,0.08); }
+  .icon-pill {
+    width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+    font-size: 14px; font-weight: 800; margin-bottom: 4px; letter-spacing: 0.5px;
+  }
+  .card h2 { font-size: 17px; }
+  .card p { font-size: 13.5px; color: var(--muted); }
+  .tag {
+    align-self: flex-start; margin-top: auto; padding: 3px 9px; border-radius: 99px;
+    font-size: 11px; font-weight: 700; background: #EEEBFF; color: var(--primary);
+  }
+  .panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; margin-top: 16px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 14px 0; }
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  input[type="text"], input[type="number"], select, textarea {
+    padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px;
+    font-size: 14px; font-family: inherit; color: var(--text); background: #fff;
+  }
+  input[type="range"] { accent-color: var(--primary); width: 100%; }
+  .drop {
+    border: 2px dashed #C7BFF9; border-radius: 14px; padding: 24px; text-align: center;
+    background: #FAF9FF; cursor: pointer; display: block;
+  }
+  .drop strong { color: var(--primary); }
+  .status { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .preview-box {
+    margin-top: 14px; background: #F1F2F7; border-radius: 12px; padding: 12px;
+    display: flex; justify-content: center; align-items: center; overflow: hidden;
+  }
+  .preview-box img, .preview-box video, .preview-box canvas { max-width: 100%; max-height: 380px; border-radius: 8px; }
+  footer {
+    border-top: 1px solid var(--border); background: #fff; padding: 18px 16px;
+    text-align: center; font-size: 12.5px; color: var(--muted);
+  }
+  footer a { color: var(--primary); text-decoration: none; font-weight: 600; }
+  h1.page-title { font-size: 24px; margin-bottom: 4px; }
+  p.page-sub { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+  <header><nav class="nav"><a class="brand" href="index.html"><span class="brand-badge">AE</span><span>All In One Editor</span></a><div class="nav-links"><a href="index.html" class="active">Home</a><a href="image-editor.html" class="">Image</a><a href="pdf-tools.html" class="">PDF</a><a href="video-tools.html" class="">Video</a><a href="audio-tools.html" class="">Audio</a><a href="3d-editor.html" class="">3D Editor</a></div></nav></header>
+  <main>
+    <section class="hero">
+      <h1>All your editing tools in one fast, private place.</h1>
+      <p>Edit images, build PDFs, trim audio, inspect videos, and snap 3D printable STL models right in your browser—no uploads required.</p>
+      <div class="row">
+        <a class="btn btn-light" href="3d-editor.html">Open 3D Printing Editor</a>
+        <a class="btn" style="background:rgba(255,255,255,0.18);" href="https://github.com/rupammaji142-hub/all-in-one-editor" target="_blank" rel="noopener">Get Android App</a>
+      </div>
+    </section>
+
+    <div class="grid">
+      <a class="card" href="3d-editor.html">
+        <div class="icon-pill" style="background:#E0F7FA;color:#00838F;">3D</div>
+        <h2>3D Printing Editor</h2>
+        <p>Load STL files, auto-detect interlocking tabs and grooves, inspect cross-sections, check printability, and export binary STL.</p>
+        <span class="tag">STL Studio</span>
+      </a>
+      <a class="card" href="image-editor.html">
+        <div class="icon-pill" style="background:#E0F2F1;color:#00695C;">IMG</div>
+        <h2>Image Editor</h2>
+        <p>Compress, resize to passport/square/HD presets, convert between JPG, PNG, and WebP, rotate, flip, and add text.</p>
+        <span class="tag">In Browser</span>
+      </a>
+      <a class="card" href="pdf-tools.html">
+        <div class="icon-pill" style="background:#FFEBEE;color:#C62828;">PDF</div>
+        <h2>PDF Tools</h2>
+        <p>Turn images or plain text into clean PDFs instantly in your browser, plus full offline PDF editing inside the Android app.</p>
+        <span class="tag">Private</span>
+      </a>
+      <a class="card" href="video-tools.html">
+        <div class="icon-pill" style="background:#FFF3E0;color:#EF6C00;">VID</div>
+        <h2>Video Tools</h2>
+        <p>Inspect video details, control playback speed and loop, mute preview, and capture crisp PNG or JPG frames.</p>
+        <span class="tag">Fast Preview</span>
+      </a>
+      <a class="card" href="audio-tools.html">
+        <div class="icon-pill" style="background:#E3F2FD;color:#1565C0;">AUD</div>
+        <h2>Audio Tools</h2>
+        <p>Trim start and end times, adjust volume and fade in/out, test playback speed, and export clean WAV audio.</p>
+        <span class="tag">Web Audio</span>
+      </a>
+    </div>
+
+    <section class="panel" style="margin-top:24px;">
+      <h2 style="font-size:17px;margin-bottom:6px;">About the Developer</h2>
+      <p style="font-size:13.5px;color:var(--muted);">
+        Hi, I'm <strong>Rupam Maji</strong>. I built <strong>All In One Editor</strong> to bring PDF, photo, video, audio, and 3D STL tools together under one fast platform where your files stay private on your device. If you ever run into a bug or want a feature added, send feedback to <a href="mailto:allinoneeditorsupport@gmail.com" style="color:var(--primary);font-weight:600;text-decoration:none;">allinoneeditorsupport@gmail.com</a>.
+      </p>
+    </section>
+  </main>
+  <footer>Built by <strong>Rupam Maji</strong> · Files stay private in your browser · Support: <a href="mailto:allinoneeditorsupport@gmail.com">allinoneeditorsupport@gmail.com</a></footer>
+</body>
+</html>

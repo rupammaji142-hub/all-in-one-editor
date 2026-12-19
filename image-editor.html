@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Image Editor — All In One Editor</title>
+  <meta name="description" content="Compress, resize, rotate, flip, watermark, and convert images between JPG, PNG, and WebP privately in your browser." />
+  <style>
+  :root {
+    --primary: #5E4AE3;
+    --primary-dark: #4938C4;
+    --bg: #F6F7FB;
+    --card: #FFFFFF;
+    --text: #151828;
+    --muted: #646B82;
+    --border: #E5E7F0;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .nav {
+    max-width: 1040px; margin: 0 auto; padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    text-decoration: none; color: var(--text); font-weight: 700; font-size: 16px;
+  }
+  .brand-badge {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--primary); color: #fff;
+    display: grid; place-items: center; font-weight: 800; font-size: 14px;
+  }
+  .nav-links { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nav-links a {
+    text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 600;
+    padding: 6px 10px; border-radius: 8px;
+  }
+  .nav-links a:hover, .nav-links a.active { background: #EEEBFF; color: var(--primary); }
+  main { max-width: 1040px; width: 100%; margin: 0 auto; padding: 28px 16px 48px; flex: 1; }
+  .hero {
+    background: linear-gradient(135deg, #5E4AE3 0%, #3F32A8 100%);
+    color: #fff; border-radius: 22px; padding: 36px 28px; margin-bottom: 24px;
+  }
+  .hero h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.15; margin-bottom: 10px; }
+  .hero p { opacity: 0.92; max-width: 620px; font-size: 15px; margin-bottom: 18px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--primary); color: #fff; border: none; border-radius: 12px;
+    padding: 11px 18px; font-weight: 600; font-size: 14px; cursor: pointer;
+    text-decoration: none; transition: transform .08s, background .15s;
+  }
+  .btn:hover { background: var(--primary-dark); }
+  .btn:active { transform: scale(0.98); }
+  .btn-light { background: #fff; color: var(--primary); }
+  .btn-light:hover { background: #F1EEFF; }
+  .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { background: #F3F4F9; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; text-decoration: none; color: inherit;
+    display: flex; flex-direction: column; gap: 8px; transition: border-color .15s, box-shadow .15s;
+  }
+  a.card:hover { border-color: #C7BFF9; box-shadow: 0 8px 24px rgba(94,74,227,0.08); }
+  .icon-pill {
+    width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+    font-size: 14px; font-weight: 800; margin-bottom: 4px; letter-spacing: 0.5px;
+  }
+  .card h2 { font-size: 17px; }
+  .card p { font-size: 13.5px; color: var(--muted); }
+  .tag {
+    align-self: flex-start; margin-top: auto; padding: 3px 9px; border-radius: 99px;
+    font-size: 11px; font-weight: 700; background: #EEEBFF; color: var(--primary);
+  }
+  .panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; margin-top: 16px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 14px 0; }
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  input[type="text"], input[type="number"], select, textarea {
+    padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px;
+    font-size: 14px; font-family: inherit; color: var(--text); background: #fff;
+  }
+  input[type="range"] { accent-color: var(--primary); width: 100%; }
+  .drop {
+    border: 2px dashed #C7BFF9; border-radius: 14px; padding: 24px; text-align: center;
+    background: #FAF9FF; cursor: pointer; display: block;
+  }
+  .drop strong { color: var(--primary); }
+  .status { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .preview-box {
+    margin-top: 14px; background: #F1F2F7; border-radius: 12px; padding: 12px;
+    display: flex; justify-content: center; align-items: center; overflow: hidden;
+  }
+  .preview-box img, .preview-box video, .preview-box canvas { max-width: 100%; max-height: 380px; border-radius: 8px; }
+  footer {
+    border-top: 1px solid var(--border); background: #fff; padding: 18px 16px;
+    text-align: center; font-size: 12.5px; color: var(--muted);
+  }
+  footer a { color: var(--primary); text-decoration: none; font-weight: 600; }
+  h1.page-title { font-size: 24px; margin-bottom: 4px; }
+  p.page-sub { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+  <header><nav class="nav"><a class="brand" href="index.html"><span class="brand-badge">AE</span><span>All In One Editor</span></a><div class="nav-links"><a href="index.html" class="">Home</a><a href="image-editor.html" class="active">Image</a><a href="pdf-tools.html" class="">PDF</a><a href="video-tools.html" class="">Video</a><a href="audio-tools.html" class="">Audio</a><a href="3d-editor.html" class="">3D Editor</a></div></nav></header>
+  <main>
+    <h1 class="page-title">Image Editor</h1>
+    <p class="page-sub">Compress, resize, rotate, flip, add text, or convert image formats locally in your browser.</p>
+
+    <div class="panel">
+      <label class="drop" id="dropZone">
+        <strong>Choose an image</strong> or drag &amp; drop (JPG, PNG, WebP, BMP)
+        <input id="imgInput" type="file" accept="image/*" hidden />
+      </label>
+      <div class="status" id="imgInfo">No image selected yet.</div>
+      <div class="preview-box" id="previewBox" style="display:none;">
+        <canvas id="canvas"></canvas>
+      </div>
+    </div>
+
+    <div class="panel" id="controlsPanel" style="display:none;">
+      <div class="controls">
+        <label class="field">Output Format
+          <select id="format">
+            <option value="image/jpeg">JPG</option>
+            <option value="image/png">PNG</option>
+            <option value="image/webp">WebP</option>
+          </select>
+        </label>
+        <label class="field">Quality (<span id="qVal">85</span>%)
+          <input id="quality" type="range" min="10" max="100" value="85" />
+        </label>
+        <label class="field">Resize Preset
+          <select id="preset">
+            <option value="orig">Original size</option>
+            <option value="passport">Passport (413×531)</option>
+            <option value="square">Square (1080×1080)</option>
+            <option value="hd">HD (1280×720)</option>
+            <option value="half">50% Scale</option>
+            <option value="custom">Custom Width × Height</option>
+          </select>
+        </label>
+        <label class="field">Width (px)
+          <input id="outW" type="number" min="1" />
+        </label>
+        <label class="field">Height (px)
+          <input id="outH" type="number" min="1" />
+        </label>
+        <label class="field">Watermark / Text (optional)
+          <input id="watermark" type="text" placeholder="e.g. All In One Editor" />
+        </label>
+      </div>
+      <div class="row" style="margin-bottom:14px;">
+        <button class="btn btn-outline" type="button" id="btnRot">Rotate 90°</button>
+        <button class="btn btn-outline" type="button" id="btnFlipH">Flip H</button>
+        <button class="btn btn-outline" type="button" id="btnFlipV">Flip V</button>
+        <button class="btn btn-outline" type="button" id="btnReset">Reset</button>
+      </div>
+      <div class="row">
+        <button class="btn" type="button" id="btnDownload">Process &amp; Download</button>
+        <span class="status" id="sizeEst" style="margin:0;"></span>
+      </div>
+    </div>
+  </main>
+  <footer>Built by <strong>Rupam Maji</strong> · Files stay private in your browser · Support: <a href="mailto:allinoneeditorsupport@gmail.com">allinoneeditorsupport@gmail.com</a></footer>
+<script>
+  const imgInput = document.getElementById('imgInput');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const infoEl = document.getElementById('imgInfo');
+  const previewBox = document.getElementById('previewBox');
+  const controlsPanel = document.getElementById('controlsPanel');
+  const formatEl = document.getElementById('format');
+  const qualityEl = document.getElementById('quality');
+  const qVal = document.getElementById('qVal');
+  const presetEl = document.getElementById('preset');
+  const outW = document.getElementById('outW');
+  const outH = document.getElementById('outH');
+  const wmEl = document.getElementById('watermark');
+  const sizeEst = document.getElementById('sizeEst');
+
+  let loadedImg = null, origName = 'image';
+  let rot = 0, flipH = 1, flipV = 1;
+
+  function loadFile(file) {
+    if (!file) return;
+    origName = file.name.replace(/\.[^.]+$/, '');
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => {
+      loadedImg = im; rot = 0; flipH = 1; flipV = 1;
+      presetEl.value = 'orig';
+      outW.value = im.naturalWidth; outH.value = im.naturalHeight;
+      previewBox.style.display = 'flex';
+      controlsPanel.style.display = 'block';
+      infoEl.textContent = `${file.name} · ${im.naturalWidth}×${im.naturalHeight} · ${(file.size/1024).toFixed(1)} KB`;
+      render();
+      URL.revokeObjectURL(url);
+    };
+    im.src = url;
+  }
+
+  function applyPreset() {
+    if (!loadedImg) return;
+    const swapped = (rot % 180) !== 0;
+    const bw = swapped ? loadedImg.naturalHeight : loadedImg.naturalWidth;
+    const bh = swapped ? loadedImg.naturalWidth : loadedImg.naturalHeight;
+    switch (presetEl.value) {
+      case 'passport': outW.value = 413; outH.value = 531; break;
+      case 'square': outW.value = 1080; outH.value = 1080; break;
+      case 'hd': outW.value = 1280; outH.value = 720; break;
+      case 'half': outW.value = Math.max(1, Math.round(bw/2)); outH.value = Math.max(1, Math.round(bh/2)); break;
+      case 'orig': outW.value = bw; outH.value = bh; break;
+    }
+    render();
+  }
+
+  function render() {
+    if (!loadedImg) return;
+    const w = Math.max(1, parseInt(outW.value, 10) || loadedImg.naturalWidth);
+    const h = Math.max(1, parseInt(outH.value, 10) || loadedImg.naturalHeight);
+    canvas.width = w; canvas.height = h;
+    ctx.save();
+    if (formatEl.value === 'image/jpeg') {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, w, h);
+    } else {
+      ctx.clearRect(0, 0, w, h);
+    }
+    ctx.translate(w/2, h/2);
+    ctx.scale(flipH, flipV);
+    ctx.rotate(rot * Math.PI / 180);
+    const swapped = (rot % 180) !== 0;
+    const dw = swapped ? h : w;
+    const dh = swapped ? w : h;
+    ctx.drawImage(loadedImg, -dw/2, -dh/2, dw, dh);
+    ctx.restore();
+    const wm = wmEl.value.trim();
+    if (wm) {
+      ctx.font = `bold ${Math.max(18, Math.round(w * 0.032))}px system-ui, sans-serif`;
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+      ctx.lineWidth = 3;
+      const y = h - Math.max(18, Math.round(h * 0.04));
+      ctx.strokeText(wm, 20, y);
+      ctx.fillText(wm, 20, y);
+    }
+    canvas.toBlob(blob => {
+      if (blob) sizeEst.textContent = `Estimated output: ${(blob.size/1024).toFixed(1)} KB`;
+    }, formatEl.value, parseInt(qualityEl.value, 10)/100);
+  }
+
+  imgInput.addEventListener('change', e => loadFile(e.target.files[0]));
+  const dz = document.getElementById('dropZone');
+  dz.addEventListener('dragover', e => e.preventDefault());
+  dz.addEventListener('drop', e => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
+  qualityEl.addEventListener('input', () => { qVal.textContent = qualityEl.value; render(); });
+  formatEl.addEventListener('change', render);
+  presetEl.addEventListener('change', applyPreset);
+  outW.addEventListener('change', () => { presetEl.value = 'custom'; render(); });
+  outH.addEventListener('change', () => { presetEl.value = 'custom'; render(); });
+  wmEl.addEventListener('input', render);
+  document.getElementById('btnRot').onclick = () => { rot = (rot + 90) % 360; applyPreset(); };
+  document.getElementById('btnFlipH').onclick = () => { flipH *= -1; render(); };
+  document.getElementById('btnFlipV').onclick = () => { flipV *= -1; render(); };
+  document.getElementById('btnReset').onclick = () => { rot = 0; flipH = 1; flipV = 1; wmEl.value = ''; presetEl.value = 'orig'; applyPreset(); };
+  document.getElementById('btnDownload').onclick = () => {
+    const ext = formatEl.value === 'image/png' ? 'png' : formatEl.value === 'image/webp' ? 'webp' : 'jpg';
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${origName}_edited.${ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 500);
+    }, formatEl.value, parseInt(qualityEl.value, 10)/100);
+  };
+</script>
+</body>
+</html>

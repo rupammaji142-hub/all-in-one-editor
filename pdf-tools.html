@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Tools — All In One Editor</title>
+  <meta name="description" content="Convert images or text to PDF privately in your browser, with full offline PDF editing on Android." />
+  <style>
+  :root {
+    --primary: #5E4AE3;
+    --primary-dark: #4938C4;
+    --bg: #F6F7FB;
+    --card: #FFFFFF;
+    --text: #151828;
+    --muted: #646B82;
+    --border: #E5E7F0;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .nav {
+    max-width: 1040px; margin: 0 auto; padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    text-decoration: none; color: var(--text); font-weight: 700; font-size: 16px;
+  }
+  .brand-badge {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: var(--primary); color: #fff;
+    display: grid; place-items: center; font-weight: 800; font-size: 14px;
+  }
+  .nav-links { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nav-links a {
+    text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 600;
+    padding: 6px 10px; border-radius: 8px;
+  }
+  .nav-links a:hover, .nav-links a.active { background: #EEEBFF; color: var(--primary); }
+  main { max-width: 1040px; width: 100%; margin: 0 auto; padding: 28px 16px 48px; flex: 1; }
+  .hero {
+    background: linear-gradient(135deg, #5E4AE3 0%, #3F32A8 100%);
+    color: #fff; border-radius: 22px; padding: 36px 28px; margin-bottom: 24px;
+  }
+  .hero h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.15; margin-bottom: 10px; }
+  .hero p { opacity: 0.92; max-width: 620px; font-size: 15px; margin-bottom: 18px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    background: var(--primary); color: #fff; border: none; border-radius: 12px;
+    padding: 11px 18px; font-weight: 600; font-size: 14px; cursor: pointer;
+    text-decoration: none; transition: transform .08s, background .15s;
+  }
+  .btn:hover { background: var(--primary-dark); }
+  .btn:active { transform: scale(0.98); }
+  .btn-light { background: #fff; color: var(--primary); }
+  .btn-light:hover { background: #F1EEFF; }
+  .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { background: #F3F4F9; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; text-decoration: none; color: inherit;
+    display: flex; flex-direction: column; gap: 8px; transition: border-color .15s, box-shadow .15s;
+  }
+  a.card:hover { border-color: #C7BFF9; box-shadow: 0 8px 24px rgba(94,74,227,0.08); }
+  .icon-pill {
+    width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+    font-size: 14px; font-weight: 800; margin-bottom: 4px; letter-spacing: 0.5px;
+  }
+  .card h2 { font-size: 17px; }
+  .card p { font-size: 13.5px; color: var(--muted); }
+  .tag {
+    align-self: flex-start; margin-top: auto; padding: 3px 9px; border-radius: 99px;
+    font-size: 11px; font-weight: 700; background: #EEEBFF; color: var(--primary);
+  }
+  .panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; margin-top: 16px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 14px 0; }
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  input[type="text"], input[type="number"], select, textarea {
+    padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px;
+    font-size: 14px; font-family: inherit; color: var(--text); background: #fff;
+  }
+  input[type="range"] { accent-color: var(--primary); width: 100%; }
+  .drop {
+    border: 2px dashed #C7BFF9; border-radius: 14px; padding: 24px; text-align: center;
+    background: #FAF9FF; cursor: pointer; display: block;
+  }
+  .drop strong { color: var(--primary); }
+  .status { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .preview-box {
+    margin-top: 14px; background: #F1F2F7; border-radius: 12px; padding: 12px;
+    display: flex; justify-content: center; align-items: center; overflow: hidden;
+  }
+  .preview-box img, .preview-box video, .preview-box canvas { max-width: 100%; max-height: 380px; border-radius: 8px; }
+  footer {
+    border-top: 1px solid var(--border); background: #fff; padding: 18px 16px;
+    text-align: center; font-size: 12.5px; color: var(--muted);
+  }
+  footer a { color: var(--primary); text-decoration: none; font-weight: 600; }
+  h1.page-title { font-size: 24px; margin-bottom: 4px; }
+  p.page-sub { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+  <header><nav class="nav"><a class="brand" href="index.html"><span class="brand-badge">AE</span><span>All In One Editor</span></a><div class="nav-links"><a href="index.html" class="">Home</a><a href="image-editor.html" class="">Image</a><a href="pdf-tools.html" class="active">PDF</a><a href="video-tools.html" class="">Video</a><a href="audio-tools.html" class="">Audio</a><a href="3d-editor.html" class="">3D Editor</a></div></nav></header>
+  <main>
+    <h1 class="page-title">PDF Tools</h1>
+    <p class="page-sub">Convert images or text to PDF right in your browser—no uploads, zero server.</p>
+
+    <div class="panel">
+      <h2 style="font-size:17px;margin-bottom:8px;">Images → PDF</h2>
+      <label class="drop">
+        <strong>Choose one or more images</strong> (JPG, PNG, WebP)
+        <input id="pdfImgs" type="file" accept="image/*" multiple hidden />
+      </label>
+      <div class="status" id="imgList">No images selected.</div>
+      <div class="row" style="margin-top:12px;">
+        <button class="btn" id="btnBuildImgPdf" disabled>Create &amp; Download PDF</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 style="font-size:17px;margin-bottom:8px;">Text → PDF</h2>
+      <label class="field">Title (optional)
+        <input id="txtTitle" type="text" placeholder="My Document" />
+      </label>
+      <label class="field" style="margin-top:10px;">Content
+        <textarea id="txtBody" rows="7" placeholder="Type or paste your text here..."></textarea>
+      </label>
+      <div class="row" style="margin-top:12px;">
+        <button class="btn" id="btnBuildTxtPdf">Export Text as PDF</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 style="font-size:16px;margin-bottom:6px;">Need Compress, Merge, Split, OCR, or E-Sign?</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:12px;">
+        Those advanced offline PDF tools are included in the <strong>All In One Editor</strong> Android app.
+      </p>
+      <a class="btn btn-outline" href="https://github.com/rupammaji142-hub/all-in-one-editor" target="_blank" rel="noopener">Get Android App</a>
+    </div>
+  </main>
+  <footer>Built by <strong>Rupam Maji</strong> · Files stay private in your browser · Support: <a href="mailto:allinoneeditorsupport@gmail.com">allinoneeditorsupport@gmail.com</a></footer>
+<script>
+  const pdfImgs = document.getElementById('pdfImgs');
+  const imgList = document.getElementById('imgList');
+  const btnImg = document.getElementById('btnBuildImgPdf');
+  let selectedFiles = [];
+
+  pdfImgs.addEventListener('change', () => {
+    selectedFiles = Array.from(pdfImgs.files || []);
+    imgList.textContent = selectedFiles.length
+      ? `${selectedFiles.length} image(s) ready: ` + selectedFiles.map(f => f.name).join(', ')
+      : 'No images selected.';
+    btnImg.disabled = !selectedFiles.length;
+  });
+
+  function concatBytes(parts) {
+    const total = parts.reduce((s, p) => s + p.length, 0);
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (const p of parts) { out.set(p, off); off += p.length; }
+    return out;
+  }
+  const enc = s => new TextEncoder().encode(s);
+
+  function buildPdfFromObjects(objs) {
+    const parts = [enc('%PDF-1.4\n')];
+    const offsets = [0];
+    let pos = parts[0].length;
+    for (let i = 0; i < objs.length; i++) {
+      offsets.push(pos);
+      const head = enc(`${i+1} 0 obj\n`);
+      const body = objs[i] instanceof Uint8Array ? objs[i] : enc(objs[i]);
+      const tail = enc('\nendobj\n');
+      parts.push(head, body, tail);
+      pos += head.length + body.length + tail.length;
+    }
+    const xrefPos = pos;
+    let xref = `xref\n0 ${objs.length+1}\n0000000000 65535 f \n`;
+    for (let i = 1; i <= objs.length; i++) {
+      xref += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+    }
+    xref += `trailer\n<< /Size ${objs.length+1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+    parts.push(enc(xref));
+    return new Blob([concatBytes(parts)], { type: 'application/pdf' });
+  }
+
+  function downloadBlob(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 500);
+  }
+
+  btnImg.addEventListener('click', async () => {
+    btnImg.disabled = true;
+    const objs = ['<< /Type /Catalog /Pages 2 0 R >>', ''];
+    const pageIds = [];
+    for (const f of selectedFiles) {
+      const url = URL.createObjectURL(f);
+      const im = await new Promise((res, rej) => {
+        const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url;
+      });
+      URL.revokeObjectURL(url);
+      const c = document.createElement('canvas');
+      c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const cx = c.getContext('2d');
+      cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, c.width, c.height);
+      cx.drawImage(im, 0, 0);
+      const dataUrl = c.toDataURL('image/jpeg', 0.9);
+      const bin = atob(dataUrl.split(',')[1]);
+      const jpg = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) jpg[k] = bin.charCodeAt(k);
+
+      const pw = 595, ph = Math.round(595 * (c.height / c.width));
+      const imgId = objs.length + 1;
+      objs.push(concatBytes([
+        enc(`<< /Type /XObject /Subtype /Image /Width ${c.width} /Height ${c.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`),
+        jpg,
+        enc('\nendstream')
+      ]));
+      const contentStr = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+      const contentId = objs.length + 1;
+      objs.push(`<< /Length ${contentStr.length} >>\nstream\n${contentStr}\nendstream`);
+      const pageId = objs.length + 1;
+      objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>`);
+      pageIds.push(pageId);
+    }
+    objs[1] = `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
+    downloadBlob(buildPdfFromObjects(objs), 'images_to_pdf.pdf');
+    btnImg.disabled = false;
+  });
+
+  function pdfEscape(s) {
+    return s.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)').replace(/[^\x20-\x7E]/g, ' ');
+  }
+
+  document.getElementById('btnBuildTxtPdf').addEventListener('click', () => {
+    const title = document.getElementById('txtTitle').value.trim();
+    const body = document.getElementById('txtBody').value;
+    const rawLines = [];
+    if (title) rawLines.push(title, '');
+    body.split(/\r?\n/).forEach(line => {
+      if (!line) { rawLines.push(''); return; }
+      for (let i = 0; i < line.length; i += 82) rawLines.push(line.slice(i, i + 82));
+    });
+    const perPage = 48;
+    const chunks = [];
+    for (let i = 0; i < Math.max(1, rawLines.length); i += perPage) {
+      chunks.push(rawLines.slice(i, i + perPage));
+    }
+    const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+    const pageIds = [];
+    for (const lines of chunks) {
+      let stream = 'BT /F1 11 Tf 48 790 Td 15 TL ';
+      for (const l of lines) stream += `(${pdfEscape(l)}) Tj T* `;
+      stream += 'ET';
+      const cid = objs.length + 1;
+      objs.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+      const pid = objs.length + 1;
+      objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${cid} 0 R >>`);
+      pageIds.push(pid);
+    }
+    objs[1] = `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
+    const safeName = (title || 'document').replace(/[^a-z0-9_-]+/gi, '_');
+    downloadBlob(buildPdfFromObjects(objs), `${safeName}.pdf`);
+  });
+</script>
+</body>
+</html>
